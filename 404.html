@@ -62,6 +62,32 @@
   @keyframes raspPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
   .rasp-premio.pop .rp-ico{animation:raspPop .6s ease}
   .ver-rodape{font-size:10px;color:#8b93a7;opacity:.6;text-align:center;margin-top:6px}
+
+  /* Avaliação do entregador */
+  .aval-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
+  .aval-btn{appearance:none;border:2px solid var(--border);background:#0e1118;border-radius:14px;padding:12px 6px 10px;cursor:pointer;transition:.15s;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .aval-btn:active{transform:scale(.96)}
+  .aval-btn.sel{border-color:var(--accent);background:rgba(240,193,74,.1)}
+  .aval-btn:disabled{opacity:.45;cursor:not-allowed}
+  .aval-btn svg{width:52px;height:52px;display:block}
+  .aval-lbl{font-size:10px;font-weight:700;color:var(--muted);text-align:center;line-height:1.2}
+  .aval-btn.sel .aval-lbl{color:var(--accent)}
+  .aval-feita{text-align:center;padding:8px 4px}
+  .aval-feita .big{font-size:36px;margin-bottom:6px}
+  .aval-feita p{font-size:14px;color:var(--muted)}
+  .aval-feita strong{color:var(--text)}
+
+  /* Modal confirmação avaliação */
+  .aval-modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .aval-modal.on{display:flex}
+  .aval-modal .box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px 18px;max-width:340px;width:100%;text-align:center}
+  .aval-modal .face{margin:8px auto 12px;width:72px;height:72px}
+  .aval-modal .face svg{width:72px;height:72px}
+  .aval-modal h3{font-size:17px;margin-bottom:6px}
+  .aval-modal p{font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.45}
+  .aval-modal .row{display:flex;gap:8px}
+  .aval-modal .row button{flex:1}
+
 </style>
 </head>
 <body>
@@ -184,7 +210,8 @@ function renderPagina(){
       ${`<button type="button" class="btn btn-pix" id="btnGerar">💚 Gerar PIX · R$ ${fmtBRL(valorSel)}</button>
         <div class="pix-box" id="pixBox"><div class="hint" style="margin-top:0;margin-bottom:8px">Escaneie o QR Code no app do seu banco<br>ou copie o código Pix abaixo</div><div class="pix-qr"><canvas id="qrCanvas"></canvas><img id="qrImg" style="display:none" alt="QR Pix"/></div><div class="pix-code" id="pixCode"></div><div id="pixErro" style="display:none;font-size:12px;color:var(--red);text-align:center;margin-top:8px"></div><button type="button" class="btn btn-copy" id="btnCopiar">📋 Copiar código Pix</button><button type="button" class="btn btn-sec" id="btnPago">✓ Já paguei a caixinha</button></div>`}
     </div>
-    <p class="ver-rodape" id="verRodape">VER 031226.140000</p><p class="hint">A caixinha é opcional e vai 100% para o entregador.</p>`;
+    <div class="card" id="cardAvaliacao"><h2>Como foi a entrega?</h2><p style="font-size:12px;color:var(--muted);text-align:center">Carregando…</p></div>
+    <p class="ver-rodape" id="verRodape">VER 031226.150000</p><p class="hint">A caixinha é opcional e vai 100% para o entregador.</p>`;
 
   // --- bind eventos ---
   document.querySelectorAll(".val-btn").forEach(b=>{ b.addEventListener("click",()=>selecionarValor(Number(b.dataset.v))); });
@@ -194,6 +221,7 @@ function renderPagina(){
   const btnTent=document.getElementById("btnTentarNovamente"); if(btnTent) btnTent.addEventListener("click",()=>location.reload());
   atualizarBotaoGerar();
   iniciarRaspadinha();
+  iniciarAvaliacao();
 }
 
 function fmtBRL(v){ return Number(v).toFixed(2).replace(".",","); }
@@ -409,6 +437,174 @@ document.addEventListener("click", function(e){
 });
 document.addEventListener("input", function(e){ if(e.target && e.target.id==="valorLivre"){ onLivreInput(); } });
 document.addEventListener("focusin", function(e){ if(e.target && e.target.id==="valorLivre"){ ativarLivre(); } });
+
+
+const AVAL_FACES = {
+  1: { lbl: "Ruim", cor: "#ff5a5a", svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="28" fill="none" stroke="#ff5a5a" stroke-width="4"/><circle cx="22" cy="26" r="3.2" fill="#ff5a5a"/><circle cx="42" cy="26" r="3.2" fill="#ff5a5a"/><path d="M20 44c4-6 20-6 24 0" fill="none" stroke="#ff5a5a" stroke-width="3.5" stroke-linecap="round"/></svg>` },
+  2: { lbl: "Ok", cor: "#f0a020", svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="28" fill="none" stroke="#f0a020" stroke-width="4"/><circle cx="22" cy="26" r="3.2" fill="#f0a020"/><circle cx="42" cy="26" r="3.2" fill="#f0a020"/><path d="M22 42h20" fill="none" stroke="#f0a020" stroke-width="3.5" stroke-linecap="round"/></svg>` },
+  3: { lbl: "Boa", cor: "#5dcc6a", svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="28" fill="none" stroke="#5dcc6a" stroke-width="4"/><circle cx="22" cy="26" r="3.2" fill="#5dcc6a"/><circle cx="42" cy="26" r="3.2" fill="#5dcc6a"/><path d="M20 38c4 8 20 8 24 0" fill="none" stroke="#5dcc6a" stroke-width="3.5" stroke-linecap="round"/></svg>` },
+  4: { lbl: "Top!", cor: "#6ab7ff", svg: `<svg viewBox="0 0 72 64" xmlns="http://www.w3.org/2000/svg">
+  <!-- linhas de velocidade -->
+  <path d="M2 18h10M1 28h12M3 38h9" stroke="#6ab7ff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+  <path d="M4 23h7M2 33h10" stroke="#9fd0ff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+  <!-- cabelo voando para trás -->
+  <path d="M28 10c-2-6 2-9 6-8 3 1 4 4 3 7" fill="none" stroke="#6ab7ff" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M34 8c0-7 5-10 9-8 3 2 3 6 1 9" fill="none" stroke="#6ab7ff" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M40 9c2-6 8-8 11-5 2 3 0 7-3 9" fill="none" stroke="#8ec8ff" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M22 14c-4-4-9-3-11 0" fill="none" stroke="#6ab7ff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+  <!-- cara -->
+  <circle cx="40" cy="34" r="22" fill="none" stroke="#6ab7ff" stroke-width="3.5"/>
+  <!-- olhos felizes -->
+  <path d="M31 30c2 3 6 3 8 0" fill="none" stroke="#6ab7ff" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M43 30c2 3 6 3 8 0" fill="none" stroke="#6ab7ff" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- sorriso largo -->
+  <path d="M30 40c3 9 17 9 20 0" fill="none" stroke="#6ab7ff" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- brilho -->
+  <circle cx="52" cy="22" r="2" fill="#6ab7ff" opacity=".9"/>
+</svg>` }
+};
+
+
+let _notaSel = null;
+let _avalBloqueada = false;
+
+function _avalSvg(n){ return (AVAL_FACES[n] && AVAL_FACES[n].svg) || ""; }
+function _avalLbl(n){ return (AVAL_FACES[n] && AVAL_FACES[n].lbl) || ""; }
+
+function renderAvaliacaoCard(jaFeita, notaFeita){
+  const card = document.getElementById("cardAvaliacao");
+  if(!card) return;
+  const apelido=(entregador && (entregador.apelido||entregador.nome))||linkData.entregador_nome||"entregador";
+  if(jaFeita){
+    _avalBloqueada = true;
+    card.innerHTML = `<h2>Avaliação</h2>
+      <div class="aval-feita">
+        <div class="face" style="width:64px;height:64px;margin:0 auto 8px">${_avalSvg(notaFeita||3)}</div>
+        <p>Obrigado! Você avaliou <strong>${esc(apelido)}</strong> como <strong>${esc(_avalLbl(notaFeita||3))}</strong>.</p>
+      </div>`;
+    return;
+  }
+  card.innerHTML = `<h2>Como foi a entrega?</h2>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:10px;text-align:center">Avalie o entregador <b style="color:var(--text)">${esc(apelido)}</b></p>
+    <div class="aval-grid" id="avalGrid">
+      ${[1,2,3,4].map(n=>`<button type="button" class="aval-btn" data-nota="${n}" aria-label="${_avalLbl(n)}">${_avalSvg(n)}<span class="aval-lbl">${_avalLbl(n)}</span></button>`).join("")}
+    </div>`;
+  card.querySelectorAll(".aval-btn").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      if(_avalBloqueada) return;
+      const nota = Number(b.dataset.nota);
+      _notaSel = nota;
+      card.querySelectorAll(".aval-btn").forEach(x=>x.classList.toggle("sel", Number(x.dataset.nota)===nota));
+      abrirModalAvaliacao(nota);
+    });
+  });
+}
+
+function abrirModalAvaliacao(nota){
+  const apelido=(entregador && (entregador.apelido||entregador.nome))||linkData.entregador_nome||"entregador";
+  let modal = document.getElementById("avalModal");
+  if(!modal){
+    modal = document.createElement("div");
+    modal.id = "avalModal";
+    modal.className = "aval-modal";
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `<div class="box">
+    <div class="face">${_avalSvg(nota)}</div>
+    <h3>Confirmar avaliação?</h3>
+    <p>Você vai avaliar <b style="color:var(--text)">${esc(apelido)}</b> como <b style="color:var(--text)">${esc(_avalLbl(nota))}</b> (nota ${nota}). Esta escolha não poderá ser alterada.</p>
+    <div class="row">
+      <button type="button" class="btn btn-sec" id="avalCancelar" style="margin:0">Cancelar</button>
+      <button type="button" class="btn btn-pix" id="avalConfirmar" style="margin:0">Confirmar</button>
+    </div>
+  </div>`;
+  modal.classList.add("on");
+  document.getElementById("avalCancelar").onclick = ()=>{
+    modal.classList.remove("on");
+    _notaSel = null;
+    const card = document.getElementById("cardAvaliacao");
+    if(card) card.querySelectorAll(".aval-btn").forEach(x=>x.classList.remove("sel"));
+  };
+  document.getElementById("avalConfirmar").onclick = ()=> confirmarAvaliacao(nota);
+  modal.onclick = (e)=>{ if(e.target===modal) document.getElementById("avalCancelar").click(); };
+}
+
+async function confirmarAvaliacao(nota){
+  const btn = document.getElementById("avalConfirmar");
+  if(btn){ btn.disabled = true; btn.textContent = "Salvando…"; }
+  const pedido = (linkData && linkData.numero_pedido) || "";
+  const payload = {
+    numero_pedido: String(pedido),
+    pedido_id: (linkData && linkData.pedido_id) ? String(linkData.pedido_id) : null,
+    cliente_nome: (linkData && linkData.cliente_nome) || null,
+    entregador_nome: (entregador && (entregador.nome||entregador.apelido)) || (linkData && linkData.entregador_nome) || null,
+    entregador_id: (entregador && entregador.id) ? String(entregador.id) : null,
+    nota: Number(nota),
+    data_pedido: (linkData && linkData.data_pedido) || null
+  };
+  try{
+    const client = getClient();
+    const { error } = await client.from("avaliacoes_entregador").insert(payload);
+    if(error){
+      // se já avaliou (unique), trata como sucesso bloqueado
+      if(!/duplicate|unique|23505/i.test(String(error.message||error.code||""))){
+        throw error;
+      }
+    }
+  }catch(e){
+    console.warn("[avaliacao]", e);
+    if(btn){ btn.disabled = false; btn.textContent = "Confirmar"; }
+    toast("Não foi possível salvar. Tente de novo.");
+    return;
+  }
+  try{ localStorage.setItem(chaveAvaliacaoLocal(), String(nota)); }catch(_){}
+  _avalBloqueada = true;
+  const modal = document.getElementById("avalModal");
+  if(modal){
+    const apelido=(entregador && (entregador.apelido||entregador.nome))||linkData.entregador_nome||"entregador";
+    modal.innerHTML = `<div class="box">
+      <div class="face">${_avalSvg(nota)}</div>
+      <h3>Obrigado pela avaliação!</h3>
+      <p>Sua nota <b style="color:var(--text)">${esc(_avalLbl(nota))}</b> para <b style="color:var(--text)">${esc(apelido)}</b> foi registrada.</p>
+      <button type="button" class="btn btn-pix" id="avalFechar" style="margin:0">Fechar</button>
+    </div>`;
+    document.getElementById("avalFechar").onclick = ()=> modal.classList.remove("on");
+  }
+  renderAvaliacaoCard(true, nota);
+}
+
+function chaveAvaliacaoLocal(){
+  return "aval_ent_" + String((linkData && linkData.numero_pedido)||"") + "_" + String((linkData && linkData.cliente_nome)||"").slice(0,40);
+}
+
+async function iniciarAvaliacao(){
+  const card = document.getElementById("cardAvaliacao");
+  if(!card) return;
+  const pedido = String((linkData && linkData.numero_pedido)||"").trim();
+  // local primeiro
+  try{
+    const loc = localStorage.getItem(chaveAvaliacaoLocal());
+    if(loc && /^[1-4]$/.test(loc)){ renderAvaliacaoCard(true, Number(loc)); return; }
+  }catch(_){}
+  // busca no Supabase
+  if(pedido){
+    try{
+      const client = getClient();
+      let q = client.from("avaliacoes_entregador").select("nota,cliente_nome").eq("numero_pedido", pedido).order("created_at",{ascending:false}).limit(10);
+      const { data, error } = await q;
+      if(!error && data && data.length){
+        const cli = (linkData && linkData.cliente_nome) || "";
+        const match = data.find(x=> !cli || nomesBatem(cli, x.cliente_nome)) || data[0];
+        if(match && match.nota){
+          try{ localStorage.setItem(chaveAvaliacaoLocal(), String(match.nota)); }catch(_){}
+          renderAvaliacaoCard(true, Number(match.nota));
+          return;
+        }
+      }
+    }catch(e){ console.warn("[avaliacao] consulta", e); }
+  }
+  renderAvaliacaoCard(false);
+}
 
 async function iniciar(){
   const codigo=extrairCodigo(); if(!codigo){ renderErro("Link inválido","Escaneie o QR Code da comanda para abrir a página da caixinha."); return; }
