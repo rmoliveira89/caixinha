@@ -64,7 +64,7 @@
 </style>
 </head>
 <body>
-<div class="build-badge" id="buildBadge">VER 021226.220453</div>
+<div class="build-badge" id="buildBadge">VER 021226.224400</div>
 <div class="wrap" id="app">
   <div class="logo"><div class="emoji">🥔</div><h1>A Batataria</h1><p>Gorjeta para o entregador</p></div>
   <div class="status" id="loading"><div class="big">🛵</div><h3>Carregando…</h3><p>Buscando dados do pedido</p></div>
@@ -184,7 +184,7 @@ function renderPagina(){
       ${`<button type="button" class="btn btn-pix" id="btnGerar">💚 Gerar PIX · R$ ${fmtBRL(valorSel)}</button>
         <div class="pix-box" id="pixBox"><div class="hint" style="margin-top:0;margin-bottom:8px">Escaneie o QR Code no app do seu banco<br>ou copie o código Pix abaixo</div><div class="pix-qr"><canvas id="qrCanvas"></canvas><img id="qrImg" style="display:none" alt="QR Pix"/></div><div class="pix-code" id="pixCode"></div><div id="pixErro" style="display:none;font-size:12px;color:var(--red);text-align:center;margin-top:8px"></div><button type="button" class="btn btn-copy" id="btnCopiar">📋 Copiar código Pix</button><button type="button" class="btn btn-sec" id="btnPago">✓ Já paguei a gorjeta</button></div>`}
     </div>
-    <p class="ver-rodape" id="verRodape">VER 021226.220453</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
+    <p class="ver-rodape" id="verRodape">VER 021226.224400</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
 
   // --- bind eventos ---
   document.querySelectorAll(".val-btn").forEach(b=>{ b.addEventListener("click",()=>selecionarValor(Number(b.dataset.v))); });
@@ -295,6 +295,8 @@ async function iniciarRaspadinha(){
   let p=null;
   try{ p=await buscarPremioDoPedido(); }catch(e){ console.warn("[raspadinha]",e); }
   if(!document.getElementById("cardRaspadinha")) return; // página foi trocada enquanto buscava
+  // modo de teste: abra o link com ?raspadinha=teste para ver a raspadinha sem precisar de prêmio no banco
+  if(!p && new URLSearchParams(location.search).get("raspadinha")==="teste"){ p={ id:null, codigo_premio:"TESTE", premio_descricao:"Prêmio de teste (sem valor)", raspado_em:null, resgatado:false }; }
   if(!p){
     if(!RASPADINHA_MOSTRAR_SEM_PREMIO){ card.remove(); return; }
     card.style.display="block";
