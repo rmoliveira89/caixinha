@@ -65,7 +65,7 @@
 </style>
 </head>
 <body>
-<div class="build-badge" id="buildBadge">VER 031226.130000</div>
+<div class="build-badge" id="buildBadge">VER 031226.131800</div>
 <div class="wrap" id="app">
   <div class="logo"><div class="emoji">🥔</div><h1>A Batataria</h1><p>Gorjeta para o entregador</p></div>
   <div class="status" id="loading"><div class="big">🛵</div><h3>Carregando…</h3><p>Buscando dados do pedido</p></div>
@@ -185,7 +185,7 @@ function renderPagina(){
       ${`<button type="button" class="btn btn-pix" id="btnGerar">💚 Gerar PIX · R$ ${fmtBRL(valorSel)}</button>
         <div class="pix-box" id="pixBox"><div class="hint" style="margin-top:0;margin-bottom:8px">Escaneie o QR Code no app do seu banco<br>ou copie o código Pix abaixo</div><div class="pix-qr"><canvas id="qrCanvas"></canvas><img id="qrImg" style="display:none" alt="QR Pix"/></div><div class="pix-code" id="pixCode"></div><div id="pixErro" style="display:none;font-size:12px;color:var(--red);text-align:center;margin-top:8px"></div><button type="button" class="btn btn-copy" id="btnCopiar">📋 Copiar código Pix</button><button type="button" class="btn btn-sec" id="btnPago">✓ Já paguei a gorjeta</button></div>`}
     </div>
-    <p class="ver-rodape" id="verRodape">VER 031226.130000</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
+    <p class="ver-rodape" id="verRodape">VER 031226.131800</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
 
   // --- bind eventos ---
   document.querySelectorAll(".val-btn").forEach(b=>{ b.addEventListener("click",()=>selecionarValor(Number(b.dataset.v))); });
@@ -268,7 +268,7 @@ async function listarCandidatosPedido(client,numeroPedido){
 
 
 // ===== RASPADINHA: o prêmio vem da tabela premios_ganhos (gerado por outro app) =====
-const RASPADINHA_MOSTRAR_SEM_PREMIO = false; // true = mostra "não foi dessa vez" quando o pedido não tem prêmio
+const RASPADINHA_MOSTRAR_SEM_PREMIO = true; // true = todos podem raspar; sem prêmio mostra "não foi desta vez"
 const RASP_AVISO = '<div class="rasp-aviso">PÁGINA EM CONSTRUÇÃO E FASE DE TESTES, NENHUM PRÊMIO AQUI OFERECIDO TEM VALOR REAL, SÃO APENAS TESTES. NENHUM PRÊMIO AQUI É VÁLIDO.</div>';
 let _premioGanho = null, _raspRevelado = false;
 
@@ -285,14 +285,13 @@ async function buscarPremioDoPedido(){
 function _raspPremioHTML(p, resgatado){
   // premio_descricao = texto do prêmio (ex.: "1 Coca Cola Mini 200ml") gravado pelo Captura
   // codigo_resgate   = código único gerado pelo Captura (ex.: "RDTC9VR3") — é o que o cliente mostra na loja
+  // codigo_premio (PRM-0001) é só cadastro interno — NÃO exibir ao cliente
   const desc = (p && (p.premio_descricao || p.descricao)) || "";
   const codigoResgate = (p && (p.codigo_resgate || p.codigo || p.id)) || "";
-  const codigoCatalogo = (p && p.codigo_premio) || "";
   return `<div class="rasp-premio${resgatado?" resg":""}" id="raspPremio">
       <div class="rp-ico">🎁</div><div class="rp-tit">Você ganhou!</div>
       <div class="rp-desc">${esc(desc||"Prêmio surpresa")}</div>
       <div class="rp-cod">Código: ${esc(codigoResgate||"—")}</div>
-      ${codigoCatalogo?`<div class="rp-st" style="opacity:.85">Prêmio ${esc(codigoCatalogo)}</div>`:""}
       <div class="rp-st">${resgatado?"✅ Prêmio já resgatado":"Mostre este código na loja para resgatar"}</div>
     </div>`;
 }
@@ -307,7 +306,26 @@ async function iniciarRaspadinha(){
   if(!p){
     if(!RASPADINHA_MOSTRAR_SEM_PREMIO){ card.remove(); return; }
     card.style.display="block";
-    card.innerHTML=`<h2>🎟️ Raspadinha da sorte</h2>${RASP_AVISO}<div class="rasp-wrap"><div class="rasp-premio"><div class="rp-ico">🍀</div><div class="rp-desc" style="font-size:15px">Não foi dessa vez</div><div class="rp-st">Continue pedindo e tente na próxima!</div></div></div>`;
+    const chaveLocal = "rasp_sem_" + String((linkData && linkData.numero_pedido) || "") + "_" + String((linkData && linkData.cliente_nome) || "").slice(0,40);
+    let jaLocal = false;
+    try { jaLocal = localStorage.getItem(chaveLocal) === "1"; } catch(_){}
+    if(jaLocal){
+      card.innerHTML=`<h2>🎟️ Raspadinha da sorte</h2>${RASP_AVISO}<div class="rasp-wrap"><div class="rasp-premio"><div class="rp-ico">🍀</div><div class="rp-desc" style="font-size:15px">Não foi desta vez</div><div class="rp-st">Tente novamente no próximo pedido</div></div></div>`;
+      return;
+    }
+    // prêmio "vazio" só para o fluxo de raspar; ao revelar grava no localStorage
+    _premioGanho = { id: null, _semPremio: true, _chaveLocal: chaveLocal, premio_descricao: null, codigo_resgate: null, raspado_em: null, resgatado: false };
+    card.innerHTML=`<h2>🎟️ Raspadinha da sorte</h2>${RASP_AVISO}
+      <div class="rasp-wrap" id="raspWrap">
+        <div class="rasp-premio" id="raspPremio">
+          <div class="rp-ico">🍀</div>
+          <div class="rp-desc" style="font-size:15px">Não foi desta vez</div>
+          <div class="rp-st">Tente novamente no próximo pedido</div>
+        </div>
+        <canvas id="raspCanvas"></canvas>
+      </div>
+      <p class="hint" id="raspHint">Passe o dedo sobre a área prateada para raspar 👆</p>`;
+    montarCanvasRaspadinha();
     return;
   }
   _premioGanho=p; _raspRevelado=false;
@@ -363,7 +381,13 @@ function revelarRaspadinha(){
 }
 function marcarPremioRaspado(){
   try{
-    if(!_premioGanho || !_premioGanho.id) return;
+    if(!_premioGanho) return;
+    // sem prêmio cadastrado: só marca no aparelho para não raspar de novo nesta visita
+    if(_premioGanho._semPremio && _premioGanho._chaveLocal){
+      try { localStorage.setItem(_premioGanho._chaveLocal, "1"); } catch(_){}
+      return;
+    }
+    if(!_premioGanho.id) return;
     // grava no Supabase que este prêmio já foi raspado (não mostra a área prateada de novo)
     getClient().from("premios_ganhos")
       .update({ raspado_em: new Date().toISOString() })
