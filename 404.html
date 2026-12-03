@@ -65,7 +65,7 @@
 </style>
 </head>
 <body>
-<div class="build-badge" id="buildBadge">VER 031226.103456</div>
+<div class="build-badge" id="buildBadge">VER 031226.130000</div>
 <div class="wrap" id="app">
   <div class="logo"><div class="emoji">🥔</div><h1>A Batataria</h1><p>Gorjeta para o entregador</p></div>
   <div class="status" id="loading"><div class="big">🛵</div><h3>Carregando…</h3><p>Buscando dados do pedido</p></div>
@@ -185,7 +185,7 @@ function renderPagina(){
       ${`<button type="button" class="btn btn-pix" id="btnGerar">💚 Gerar PIX · R$ ${fmtBRL(valorSel)}</button>
         <div class="pix-box" id="pixBox"><div class="hint" style="margin-top:0;margin-bottom:8px">Escaneie o QR Code no app do seu banco<br>ou copie o código Pix abaixo</div><div class="pix-qr"><canvas id="qrCanvas"></canvas><img id="qrImg" style="display:none" alt="QR Pix"/></div><div class="pix-code" id="pixCode"></div><div id="pixErro" style="display:none;font-size:12px;color:var(--red);text-align:center;margin-top:8px"></div><button type="button" class="btn btn-copy" id="btnCopiar">📋 Copiar código Pix</button><button type="button" class="btn btn-sec" id="btnPago">✓ Já paguei a gorjeta</button></div>`}
     </div>
-    <p class="ver-rodape" id="verRodape">VER 031226.103456</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
+    <p class="ver-rodape" id="verRodape">VER 031226.130000</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
 
   // --- bind eventos ---
   document.querySelectorAll(".val-btn").forEach(b=>{ b.addEventListener("click",()=>selecionarValor(Number(b.dataset.v))); });
@@ -283,12 +283,17 @@ async function buscarPremioDoPedido(){
 }
 
 function _raspPremioHTML(p, resgatado){
-  const desc=(p && (p.premio_descricao||p.descricao))||"";
+  // premio_descricao = texto do prêmio (ex.: "1 Coca Cola Mini 200ml") gravado pelo Captura
+  // codigo_resgate   = código único gerado pelo Captura (ex.: "RDTC9VR3") — é o que o cliente mostra na loja
+  const desc = (p && (p.premio_descricao || p.descricao)) || "";
+  const codigoResgate = (p && (p.codigo_resgate || p.codigo || p.id)) || "";
+  const codigoCatalogo = (p && p.codigo_premio) || "";
   return `<div class="rasp-premio${resgatado?" resg":""}" id="raspPremio">
       <div class="rp-ico">🎁</div><div class="rp-tit">Você ganhou!</div>
       <div class="rp-desc">${esc(desc||"Prêmio surpresa")}</div>
-      <div class="rp-cod">Código: ${esc(p.codigo_premio)}</div>
-      <div class="rp-st">${resgatado?"✅ Prêmio já resgatado":"Mostre este código para resgatar seu prêmio"}</div>
+      <div class="rp-cod">Código: ${esc(codigoResgate||"—")}</div>
+      ${codigoCatalogo?`<div class="rp-st" style="opacity:.85">Prêmio ${esc(codigoCatalogo)}</div>`:""}
+      <div class="rp-st">${resgatado?"✅ Prêmio já resgatado":"Mostre este código na loja para resgatar"}</div>
     </div>`;
 }
 
@@ -298,7 +303,7 @@ async function iniciarRaspadinha(){
   try{ p=await buscarPremioDoPedido(); }catch(e){ console.warn("[raspadinha]",e); }
   if(!document.getElementById("cardRaspadinha")) return; // página foi trocada enquanto buscava
   // modo de teste: abra o link com ?raspadinha=teste para ver a raspadinha sem precisar de prêmio no banco
-  if(!p && new URLSearchParams(location.search).get("raspadinha")==="teste"){ p={ id:null, codigo_premio:"TESTE", premio_descricao:"Prêmio de teste (sem valor)", raspado_em:null, resgatado:false }; }
+  if(!p && new URLSearchParams(location.search).get("raspadinha")==="teste"){ p={ id:null, codigo_premio:"PRM-TESTE", codigo_resgate:"RTESTE01", premio_descricao:"1 Coca Cola Mini 200ml (teste)", raspado_em:null, resgatado:false }; }
   if(!p){
     if(!RASPADINHA_MOSTRAR_SEM_PREMIO){ card.remove(); return; }
     card.style.display="block";
@@ -359,7 +364,12 @@ function revelarRaspadinha(){
 function marcarPremioRaspado(){
   try{
     if(!_premioGanho || !_premioGanho.id) return;
-    getClient().from("premios_ganhos").update({ raspado_em:new Date().toISOString() }).eq("id",_premioGanho.id).is("raspado_em",null).then(()=>{},()=>{});
+    // grava no Supabase que este prêmio já foi raspado (não mostra a área prateada de novo)
+    getClient().from("premios_ganhos")
+      .update({ raspado_em: new Date().toISOString() })
+      .eq("id", _premioGanho.id)
+      .is("raspado_em", null)
+      .then(({error})=>{ if(error) console.warn("[raspadinha] falha ao marcar raspado_em", error); }, (e)=>console.warn(e));
   }catch(_){}
 }
 
