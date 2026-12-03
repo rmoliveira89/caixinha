@@ -47,11 +47,24 @@
   .input-erro{font-size:12px;color:var(--red);min-height:18px;margin-bottom:8px;text-align:center}
 
   .build-badge{position:fixed;top:8px;right:10px;z-index:9999;font-size:10px;color:#8b93a7;opacity:.7;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:999px;pointer-events:none;white-space:nowrap}
+
+  .rasp-wrap{position:relative;height:160px;border-radius:14px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:radial-gradient(circle at 50% 40%,#2b2410,#141a24)}
+  .rasp-premio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;gap:4px}
+  .rasp-premio .rp-ico{font-size:34px;line-height:1}
+  .rasp-premio .rp-tit{font-size:12px;font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:.06em}
+  .rasp-premio .rp-desc{font-size:17px;font-weight:800;color:var(--accent);word-break:break-word;line-height:1.25}
+  .rasp-premio .rp-cod{font-size:12px;color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#0e1118;border:1px dashed var(--border);border-radius:8px;padding:3px 10px;margin-top:2px}
+  .rasp-premio .rp-st{font-size:11px;color:var(--muted)}
+  .rasp-premio.resg .rp-st{color:var(--green);font-weight:700}
+  #raspCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .6s}
+  #raspCanvas.fim{opacity:0;pointer-events:none}
+  @keyframes raspPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+  .rasp-premio.pop .rp-ico{animation:raspPop .6s ease}
   .ver-rodape{font-size:10px;color:#8b93a7;opacity:.6;text-align:center;margin-top:6px}
 </style>
 </head>
 <body>
-<div class="build-badge" id="buildBadge">modificado em 11/11/2026 00:48</div>
+<div class="build-badge" id="buildBadge">VER 021226.220453</div>
 <div class="wrap" id="app">
   <div class="logo"><div class="emoji">🥔</div><h1>A Batataria</h1><p>Gorjeta para o entregador</p></div>
   <div class="status" id="loading"><div class="big">🛵</div><h3>Carregando…</h3><p>Buscando dados do pedido</p></div>
@@ -124,7 +137,7 @@ async function confirmarNomeCliente(){
   if(!matches.length){ if(err) err.textContent="Nome não confere. Confira na comanda e tente de novo."; if(inp){ inp.focus(); inp.select(); } return; }
   matches.sort((a,b)=>{ const ea=a.entregador_nome?1:0, eb=b.entregador_nome?1:0; if(eb!==ea) return eb-ea; return String(b.created_at||"").localeCompare(String(a.created_at||"")); });
   const escolhido=matches[0];
-  linkData={ id:null, codigo:_codigoGate, numero_pedido:String(escolhido.numero_pedido||_numeroPedidoGate), pedido_id:escolhido.id?String(escolhido.id):null, cliente_nome:escolhido.cliente_nome||digitado, entregador_nome:escolhido.entregador_nome||null, ativo:true };
+  linkData={ id:null, codigo:_codigoGate, numero_pedido:String(escolhido.numero_pedido||_numeroPedidoGate), pedido_id:escolhido.id?String(escolhido.id):null, cliente_nome:escolhido.cliente_nome||digitado, entregador_nome:escolhido.entregador_nome||null, data_pedido:escolhido.data||null, ativo:true };
   try{
     const client=getClient();
     if(escolhido.id){ const r=await client.from("gorjeta_links").select("*").eq("pedido_id",String(escolhido.id)).eq("ativo",true).maybeSingle(); if(r.data) Object.assign(linkData,r.data,{ cliente_nome:linkData.cliente_nome, entregador_nome:linkData.entregador_nome||r.data.entregador_nome }); }
@@ -157,6 +170,7 @@ function renderPagina(){
       <div class="info-row"><div class="info-ico">👤</div><div><div class="info-lbl">Cliente</div><div class="info-val">${esc(cliente)}</div></div></div>
       <div class="info-row"><div class="info-ico">🧾</div><div><div class="info-lbl">Pedido</div><div class="info-val">#${esc(pedido)}</div></div></div>
     </div>
+    <div class="card" id="cardRaspadinha" style="display:none"></div>
     <div class="card" id="cardValores"><h2>Escolha o valor da gorjeta</h2>
       <div class="valores" id="valoresGrid">
         <button type="button" class="val-btn" data-v="1">R$ 1</button>
@@ -170,7 +184,7 @@ function renderPagina(){
       ${`<button type="button" class="btn btn-pix" id="btnGerar">💚 Gerar PIX · R$ ${fmtBRL(valorSel)}</button>
         <div class="pix-box" id="pixBox"><div class="hint" style="margin-top:0;margin-bottom:8px">Escaneie o QR Code no app do seu banco<br>ou copie o código Pix abaixo</div><div class="pix-qr"><canvas id="qrCanvas"></canvas><img id="qrImg" style="display:none" alt="QR Pix"/></div><div class="pix-code" id="pixCode"></div><div id="pixErro" style="display:none;font-size:12px;color:var(--red);text-align:center;margin-top:8px"></div><button type="button" class="btn btn-copy" id="btnCopiar">📋 Copiar código Pix</button><button type="button" class="btn btn-sec" id="btnPago">✓ Já paguei a gorjeta</button></div>`}
     </div>
-    <p class="ver-rodape" id="verRodape">v4 · modificado em 11/11/2026 00:48</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
+    <p class="ver-rodape" id="verRodape">VER 021226.220453</p><p class="hint">A gorjeta é opcional e vai 100% para o entregador.<br>Valor mínimo: R$ 1,00</p>`;
 
   // --- bind eventos ---
   document.querySelectorAll(".val-btn").forEach(b=>{ b.addEventListener("click",()=>selecionarValor(Number(b.dataset.v))); });
@@ -181,6 +195,7 @@ function renderPagina(){
   const btnPago=document.getElementById("btnPago"); if(btnPago) btnPago.addEventListener("click",marcarEnviado);
   const btnTent=document.getElementById("btnTentarNovamente"); if(btnTent) btnTent.addEventListener("click",()=>location.reload());
   atualizarBotaoGerar();
+  iniciarRaspadinha();
 }
 
 function fmtBRL(v){ return Number(v).toFixed(2).replace(".",","); }
@@ -249,6 +264,100 @@ async function listarCandidatosPedido(client,numeroPedido){
   return Array.from(mapa.values()).filter(c=>String(c.cliente_nome||"").trim());
 }
 
+
+
+// ===== RASPADINHA: o prêmio vem da tabela premios_ganhos (gerado por outro app) =====
+const RASPADINHA_MOSTRAR_SEM_PREMIO = false; // true = mostra "não foi dessa vez" quando o pedido não tem prêmio
+let _premioGanho = null, _raspRevelado = false;
+
+async function buscarPremioDoPedido(){
+  const client=getClient(); const num=String((linkData && linkData.numero_pedido)||"").trim(); if(!num) return null;
+  const {data,error}=await client.from("premios_ganhos").select("*").eq("numero_pedido",num).order("data_pedido",{ascending:false}).limit(20);
+  if(error) throw error;
+  let lista=(data||[]).filter(x=>nomesBatem(linkData.cliente_nome,x.cliente_nome));
+  if(!lista.length) return null;
+  if(linkData.data_pedido){ const igual=lista.filter(x=>String(x.data_pedido||"").slice(0,10)===String(linkData.data_pedido).slice(0,10)); if(igual.length) lista=igual; }
+  return lista[0];
+}
+
+function _raspPremioHTML(p, resgatado){
+  const desc=(p && (p.premio_descricao||p.descricao))||"";
+  return `<div class="rasp-premio${resgatado?" resg":""}" id="raspPremio">
+      <div class="rp-ico">🎁</div><div class="rp-tit">Você ganhou!</div>
+      <div class="rp-desc">${esc(desc||"Prêmio surpresa")}</div>
+      <div class="rp-cod">Código: ${esc(p.codigo_premio)}</div>
+      <div class="rp-st">${resgatado?"✅ Prêmio já resgatado":"Mostre este código para resgatar seu prêmio"}</div>
+    </div>`;
+}
+
+async function iniciarRaspadinha(){
+  const card=document.getElementById("cardRaspadinha"); if(!card) return;
+  let p=null;
+  try{ p=await buscarPremioDoPedido(); }catch(e){ console.warn("[raspadinha]",e); }
+  if(!document.getElementById("cardRaspadinha")) return; // página foi trocada enquanto buscava
+  if(!p){
+    if(!RASPADINHA_MOSTRAR_SEM_PREMIO){ card.remove(); return; }
+    card.style.display="block";
+    card.innerHTML=`<h2>🎟️ Raspadinha da sorte</h2><div class="rasp-wrap"><div class="rasp-premio"><div class="rp-ico">🍀</div><div class="rp-desc" style="font-size:15px">Não foi dessa vez</div><div class="rp-st">Continue pedindo e tente na próxima!</div></div></div>`;
+    return;
+  }
+  _premioGanho=p; _raspRevelado=false;
+  card.style.display="block";
+  // já raspado antes (ou já resgatado): mostra o prêmio direto
+  if(p.raspado_em || p.resgatado){
+    card.innerHTML=`<h2>🎟️ Raspadinha da sorte</h2><div class="rasp-wrap">${_raspPremioHTML(p,!!p.resgatado)}</div>`;
+    return;
+  }
+  card.innerHTML=`<h2>🎟️ Raspadinha da sorte</h2>
+    <div class="rasp-wrap" id="raspWrap">${_raspPremioHTML(p,false)}<canvas id="raspCanvas"></canvas></div>
+    <p class="hint" id="raspHint">Passe o dedo sobre a área prateada para raspar 👆</p>`;
+  montarCanvasRaspadinha();
+}
+
+function montarCanvasRaspadinha(){
+  const wrap=document.getElementById("raspWrap"), cv=document.getElementById("raspCanvas"); if(!wrap||!cv) return;
+  const dpr=Math.min(window.devicePixelRatio||1,3); const W=wrap.clientWidth, H=wrap.clientHeight;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  const ctx=cv.getContext("2d"); ctx.scale(dpr,dpr);
+  // cobertura prateada
+  const g=ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,"#b9bec7"); g.addColorStop(.35,"#e4e7ec"); g.addColorStop(.65,"#a9afb9"); g.addColorStop(1,"#d3d7de");
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<420;i++){ ctx.fillStyle="rgba("+(i%2?"255,255,255":"90,98,110")+","+(Math.random()*.25).toFixed(2)+")"; ctx.fillRect(Math.random()*W,Math.random()*H,1+Math.random()*2,1+Math.random()*2); }
+  ctx.fillStyle="#5a626e"; ctx.font="800 20px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("🎟️ RASPE AQUI",W/2,H/2);
+  ctx.globalCompositeOperation="destination-out"; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.lineWidth=38;
+
+  let raspando=false, ult=null, ultCheck=0;
+  const pos=(e)=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
+  function riscar(a,b){ ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+  function percentualLimpo(){
+    try{ const d=ctx.getImageData(0,0,cv.width,cv.height).data; let limpos=0,total=0; for(let i=3;i<d.length;i+=64){ total++; if(d[i]<128) limpos++; } return total?limpos/total:0; }catch(e){ return 0; }
+  }
+  function verificar(forcar){
+    if(_raspRevelado) return; const agora=Date.now(); if(!forcar && agora-ultCheck<250) return; ultCheck=agora;
+    if(percentualLimpo()>=0.5) revelarRaspadinha();
+  }
+  cv.addEventListener("pointerdown",(e)=>{ e.preventDefault(); raspando=true; try{ cv.setPointerCapture(e.pointerId); }catch(_){} ult=pos(e); riscar(ult,{x:ult.x+.01,y:ult.y+.01}); cv.style.cursor="grabbing"; const h=document.getElementById("raspHint"); if(h) h.style.opacity=".4"; });
+  cv.addEventListener("pointermove",(e)=>{ if(!raspando) return; e.preventDefault(); const p=pos(e); riscar(ult,p); ult=p; verificar(false); });
+  const fim=()=>{ if(!raspando) return; raspando=false; cv.style.cursor="grab"; verificar(true); };
+  cv.addEventListener("pointerup",fim); cv.addEventListener("pointercancel",fim); cv.addEventListener("pointerleave",fim);
+  ["touchstart","touchmove"].forEach(ev=>cv.addEventListener(ev,(e)=>e.preventDefault(),{passive:false}));
+}
+
+function revelarRaspadinha(){
+  if(_raspRevelado) return; _raspRevelado=true;
+  const cv=document.getElementById("raspCanvas"); if(cv){ cv.classList.add("fim"); setTimeout(()=>{ if(cv && cv.parentNode) cv.style.display="none"; },700); }
+  const pr=document.getElementById("raspPremio"); if(pr) pr.classList.add("pop");
+  const h=document.getElementById("raspHint"); if(h) h.style.display="none";
+  try{ if(navigator.vibrate) navigator.vibrate(60); }catch(_){}
+  marcarPremioRaspado();
+}
+function marcarPremioRaspado(){
+  try{
+    if(!_premioGanho || !_premioGanho.id) return;
+    getClient().from("premios_ganhos").update({ raspado_em:new Date().toISOString() }).eq("id",_premioGanho.id).is("raspado_em",null).then(()=>{},()=>{});
+  }catch(_){}
+}
 
 // ===== V4 DELEGAÇÃO GLOBAL: clique funciona mesmo após innerHTML trocar tudo =====
 function __feedback(msg){ const el=document.getElementById("toast"); if(el){ el.textContent=msg; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),2200); } }
